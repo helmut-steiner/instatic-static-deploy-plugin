@@ -1,0 +1,34 @@
+const fs = require('node:fs');
+const assert = require('node:assert/strict');
+const vm = require('node:vm');
+const path = require('node:path');
+(async () => {
+  const base = path.join(__dirname, '..', 'plugin');
+  const src = fs.readFileSync(path.join(base, 'server.js'),'utf8').replace('__ORIGIN__', JSON.stringify('https://deploy.example.com'));
+  const settings = {apiToken:'x'.repeat(40), automatic:false};
+  const calls = [], routes = {}, hooks = {}, logs = [];
+  const ctx = vm.createContext({fetch:async (url,options)=>{calls.push({url,options}); return {ok:true,status:202,json:async()=>({status:'queued'})};}});
+  vm.runInContext(src,ctx);
+  ctx.__plugin_exports.activate({cms:{settings:{get:k=>settings[k]},routes:{post:(p,cap,fn)=>routes['POST '+p]={cap,fn},get:(p,cap,fn)=>routes['GET '+p]={cap,fn}},hooks:{on:(n,fn)=>hooks[n]=fn}},plugin:{log:s=>logs.push(s)}});
+  assert.equal(routes['POST /deploy'].cap,'plugins.configure');
+  assert.equal(routes['GET /status'].cap,'plugins.configure');
+  await hooks['publish.after'](); assert.equal(calls.length,0);
+  assert.equal((await routes['POST /deploy'].fn()).data.status,'queued');
+  assert.equal(calls[0].url,'https://deploy.example.com/deploy');
+  assert.equal(calls[0].options.headers.Authorization,'Bearer '+settings.apiToken);
+  assert.equal(calls[0].options.redirect,'error');
+  settings.automatic=true; await hooks['publish.after'](); assert.equal(calls.length,2);
+  settings.apiToken=''; assert.equal((await routes['POST /deploy'].fn()).ok,false);
+  assert.equal(calls.length,2);
+  // Test optional editor command without a real browser or CMS host.
+  const commands=[], buttons=[], alerts=[];
+  let confirmed=false, requests=0;
+  global.window={confirm:()=>confirmed,alert:s=>alerts.push(s)};
+  global.fetch=async (url,opts)=>{requests++; assert.equal(url,'/admin/api/cms/plugins/staticdeploy.companion/runtime/deploy'); assert.equal(opts.credentials,'same-origin'); return {ok:true,json:async()=>({ok:true,data:{status:'queued'}})};};
+  const editor=await import(path.join(base,'editor.mjs'));
+  editor.activate({editor:{commands:{register:v=>commands.push(v)},toolbar:{addButton:v=>buttons.push(v)}}});
+  assert.equal(commands.length,1); assert.equal(buttons[0].command,commands[0].id);
+  await commands[0].run(); assert.equal(requests,0);
+  confirmed=true; await commands[0].run(); assert.equal(requests,1); assert.match(alerts[0],/queued/);
+  console.log('Plugin tests passed (mock SDK, fetch, and editor)');
+})().catch(e=>{console.error(e);process.exit(1)});
