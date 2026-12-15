@@ -1,12 +1,20 @@
 # Instatic Static Deploy Plugin
 
-## Local Docker integration · 0.3.0 (experimental)
+## Local Docker integration · 0.4.0 (experimental)
 
 Run **python plugin/build_local.py** in this repository. Upload **static-deploy-local.zip** from the repository's parent folder in Instatic → Plugins. Use the matching companion's local_preview.py service. The toolbar opens http://127.0.0.1:8787/ and requires unsandboxed editor code. Reload open editor tabs after updates. The styling relies on the Instatic 0.0.22 toolbar markup, with a text fallback.
 
 Open **Plugins → Static Deploy Companion → Settings**. Set the public site origin to your production origin before deploying. Each enabled root file prefers a valid CMS response on every export. When unavailable, the companion writes robots.txt from your public rules, generates sitemap.xml from published routes excluding noindex, and attempts to convert a linked local favicon. A missing icon is a warning. A disabled switch skips the additional root file, while assets linked by HTML are still exported.
 
-Use only on a trusted isolated Docker network with loopback-only host ports. The public GET route exposes non-sensitive settings including robots rules. A paired companion can also retrieve transfer secrets when both automatic export and upload are enabled. These travel over the internal HTTP connection. Protect the pairing key and never publish the output parent directory. Configure one target in the settings dialog and enable uploads last. Saving changes can trigger an immediate deployment after settling. Test with staging first.
+Use only on a trusted isolated Docker network with loopback-only host ports. The public GET route exposes non-sensitive settings including robots rules. A paired companion can also retrieve transfer secrets when both automatic export and upload are enabled, or for a one-time connection check explicitly requested in Settings. These travel over the internal HTTP connection. Protect the pairing key and never publish the output parent directory. Configure one target in the settings dialog and enable uploads last. Saving changes can trigger an immediate deployment after settling. Test with staging first.
+
+### Test a connection without deploying
+
+Open **Plugins > Static Deploy Companion > Settings** and fill in the transfer fields and companion pairing key. Leave uploads off during setup. Press **Test connection** before saving. This checks the current dialog values, even if automatic export and upload are both off. It does not save edits, queue an export, or check write permissions. A separate scheduled deployment already enabled in the saved settings is unaffected.
+
+The test logs in and checks access to the existing destination directory. FTP/explicit FTPS uses CWD. SFTP verifies the host key, checks each directory component, then changes directory. SFTP requires the Paramiko image and a verified known_hosts entry. No remote file or directory is created, modified, or deleted. Plain FTP requires explicit opt-in and sends credentials in clear text.
+
+Only CMS users with plugins.configure can start a check and read its result. The request remains in plugin memory for up to 25 seconds while awaiting pickup. Only a companion presenting the matching key can claim it. After pickup, the plugin discards the draft credentials and waits up to 60 seconds for an authenticated result code. The settings poll normally takes up to 10 seconds. Keep the dialog open to see the result. Enter fresh credentials when changing servers, protocol, username, port, SSH host verification or pairing key. No saved password or private key is returned to the browser.
 
 ## Legacy webhook build · 0.1.0
 

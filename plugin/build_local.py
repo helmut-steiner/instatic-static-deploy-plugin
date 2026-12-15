@@ -1,7 +1,7 @@
 from pathlib import Path
 import json,zipfile
 base=Path(__file__).parent
-manifest=dict(id='staticdeploy.companion',name='Static Deploy Companion',version='0.3.0',apiVersion=1,
+manifest=dict(id='staticdeploy.companion',name='Static Deploy Companion',version='0.4.0',apiVersion=1,
  description='Configure automatic local exports and open the static preview from the toolbar.',
  permissions=['editor.code','editor.commands','editor.toolbar','cms.routes','cms.routes.public'],
  entrypoints={'editor':'editor/index.js','server':'server/index.js'},
@@ -27,7 +27,7 @@ manifest['settings'] += [
  dict(id='ssh_key',type='textarea',label='SSH private key (optional, SFTP)',secret=True,rows=3),
  dict(id='allow_insecure_ftp',type='toggle',label='Allow unencrypted FTP',default=False,description='Plain FTP transmits your password and site without encryption.'),
  dict(id='delete_managed',type='toggle',label='Delete previously exported files removed from the site',default=False,description='Only files tracked for this target are eligible. Leave off unless required.'),
- dict(id='pair_key',type='password',label='Companion pairing key',secret=True,description='For remote transfers only. Copy the contents of static-output/pairing-key.txt once. Never use your hosting password here.')
+ dict(id='pair_key',type='password',label='Companion pairing key',secret=True,description='For connection tests and remote transfers. Paste the key from static-output/pairing-key.txt. Never use your hosting password here.')
 ]
 header='/*\n'+(base.parent/'LICENSE').read_text(encoding='utf8')+'*/\n'
 with zipfile.ZipFile(base.parents[1]/'static-deploy-local.zip','w',zipfile.ZIP_DEFLATED) as z:
