@@ -1,5 +1,17 @@
 # Instatic Static Deploy Plugin
 
+## Local Docker integration · 0.3.0 (experimental)
+
+Run **python plugin/build_local.py** in this repository. Upload **static-deploy-local.zip** from the repository's parent folder in Instatic → Plugins. Use the matching companion's local_preview.py service. The toolbar opens http://127.0.0.1:8787/ and requires unsandboxed editor code. Reload open editor tabs after updates. The styling relies on the Instatic 0.0.22 toolbar markup, with a text fallback.
+
+Open **Plugins → Static Deploy Companion → Settings**. Set the public site origin to your production origin before deploying. Each enabled root file prefers a valid CMS response on every export. When unavailable, the companion writes robots.txt from your public rules, generates sitemap.xml from published routes excluding noindex, and attempts to convert a linked local favicon. A missing icon is a warning. A disabled switch skips the additional root file, while assets linked by HTML are still exported.
+
+Use only on a trusted isolated Docker network with loopback-only host ports. The public GET route exposes non-sensitive settings including robots rules. A paired companion can also retrieve transfer secrets when both automatic export and upload are enabled. These travel over the internal HTTP connection. Protect the pairing key and never publish the output parent directory. Configure one target in the settings dialog and enable uploads last. Saving changes can trigger an immediate deployment after settling. Test with staging first.
+
+## Legacy webhook build · 0.1.0
+
+The following instructions apply to build.py only.
+
 **Experimental — v0.1.0, first draft. Not production-ready.**
 
 > Independent, unofficial plugin; not affiliated with or endorsed by Instatic. The JavaScript integration has only been tested with a mocked SDK and HTTP client. Installation, permissions, runtime routes, publish hooks and editor toolbar behavior have not been verified in a real Instatic instance. Use a disposable staging installation. Do not enable the optional editor integration without reviewing the code and permissions.

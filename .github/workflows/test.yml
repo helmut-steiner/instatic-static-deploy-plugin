@@ -17,3 +17,5 @@ jobs:
       - run: python plugin/build.py https://deploy.example.com --output /tmp/server-only.zip
       - run: python plugin/build.py https://deploy.example.com --editor-button --output /tmp/with-editor.zip
       - run: python -m zipfile -t /tmp/server-only.zip && python -m zipfile -t /tmp/with-editor.zip
+      - run: node tests/local.cjs
+      - run: python plugin/build_local.py && python -m zipfile -t ../static-deploy-local.zip

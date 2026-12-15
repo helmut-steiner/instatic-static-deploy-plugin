@@ -25,7 +25,7 @@ const path = require('node:path');
   let confirmed=false, requests=0;
   global.window={confirm:()=>confirmed,alert:s=>alerts.push(s)};
   global.fetch=async (url,opts)=>{requests++; assert.equal(url,'/admin/api/cms/plugins/staticdeploy.companion/runtime/deploy'); assert.equal(opts.credentials,'same-origin'); return {ok:true,json:async()=>({ok:true,data:{status:'queued'}})};};
-  const editor=await import(path.join(base,'editor.mjs'));
+  const editor=await import(require('node:url').pathToFileURL(path.join(base,'editor.mjs')).href);
   editor.activate({editor:{commands:{register:v=>commands.push(v)},toolbar:{addButton:v=>buttons.push(v)}}});
   assert.equal(commands.length,1); assert.equal(buttons[0].command,commands[0].id);
   await commands[0].run(); assert.equal(requests,0);
