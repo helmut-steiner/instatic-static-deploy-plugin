@@ -11,6 +11,80 @@
     };
     const codes = ['ok','auth','directory','invalid','insecure','sftp_missing','host_key','tls','timeout','connect'];
     const readSetting = (key, fallback='') => api.cms.settings.get(key) ?? fallback;
+    // The configuration page sends only changed values. Every non-secret
+    // field has a baseline, to avoid overwriting newer configuration. Never
+    // send decrypted settings or exception text in an admin route response.
+    const defaults = {
+      automatic:true, poll_seconds:3, settle_seconds:6, provide_robots:true,
+      robots_rules:'User-agent: *\nAllow: /', provide_sitemap:true, provide_favicon:true,
+      public_origin:'http://localhost:3001', remote_enabled:false, protocol:'ftps',
+      host:'', port:0, username:'', remote_root:'', passive:true, known_hosts:'',
+      allow_insecure_ftp:false, delete_managed:false
+    };
+    const plainKeys=Object.keys(defaults);
+    const secretKeys=['password','ssh_key','pair_key'];
+    const isRecord = value => value !== null && typeof value==='object' && !Array.isArray(value);
+    const own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
+    const identityKeys=['host','port','username','protocol','known_hosts'];
+    let saving=false;
+    api.cms.routes.post('/save-settings','plugins.configure',async ({body}) => {
+      if (saving) return {code:'busy'};
+      if (!isRecord(body) || !isRecord(body.base) || !isRecord(body.changes)) return {code:'invalid_settings'};
+      if (Object.keys(body.base).length!==plainKeys.length || !plainKeys.every(k=>own(body.base,k))
+          || Object.keys(body.changes).some(k=>!plainKeys.includes(k) && !secretKeys.includes(k))) return {code:'invalid_settings'};
+      const current=api.cms.settings.getAll();
+      const next={};
+      for (const k of plainKeys) {
+        const value=current[k] ?? defaults[k];
+        if (body.base[k]!==value) return {code:'conflict'};
+        next[k]=value;
+      }
+      for (const [k,v] of Object.entries(body.changes)) {
+        if (secretKeys.includes(k)) {
+          if (typeof v!=='string' || v==='***' || v.length>(k==='ssh_key'?32768:k==='password'?4096:64)) return {code:'invalid_settings'};
+          next[k]=v;
+        } else {
+          if (typeof v!==typeof defaults[k]) return {code:'invalid_settings'};
+          next[k]=v;
+        }
+      }
+      for (const [k,min,max] of [['poll_seconds',2,86400],['settle_seconds',5,86400],['port',0,65535]]) {
+        if (!Number.isInteger(next[k]) || next[k]<min || next[k]>max) return {code:'invalid_settings'};
+      }
+      if (!['ftp','ftps','sftp'].includes(next.protocol)
+          || !/^https?:\/\/[^\s/?#@]+\/?$/.test(next.public_origin)
+          || next.host.length>253 || next.username.length>512 || next.remote_root.length>2048
+          || next.known_hosts.length>32768 || next.robots_rules.length>65536) return {code:'invalid_settings'};
+      // Omitted secrets stay omitted on replace: the host retains the existing
+      // encrypted rows. Explicit empty strings clear them. Check destination
+      // changes before allowing stored transfer credentials to be reused.
+      const effective=k=>own(next,k)?next[k]:(current[k] ?? '');
+      const pair=effective('pair_key');
+      if (pair && !/^[a-f0-9]{64}$/.test(pair)) return {code:'pair'};
+      const destinationChanged=identityKeys.some(k=>next[k]!==body.base[k])
+        || (own(next,'pair_key') && pair!==(current.pair_key ?? ''));
+      if (destinationChanged && ['password','ssh_key'].some(k=>current[k] && !own(next,k))) return {code:'reenter'};
+      if (next.remote_enabled) {
+        if (!/^[a-zA-Z0-9][a-zA-Z0-9.-]*$/.test(next.host) || !next.username.trim()
+            || !/^\/[^/]/.test(next.remote_root) || next.remote_root.endsWith('/')
+            || next.remote_root.split('/').some(part=>part==='.' || part==='..')) return {code:'invalid'};
+        if (!/^[a-f0-9]{64}$/.test(pair)) return {code:'pair'};
+        if (next.protocol==='ftp' && !next.allow_insecure_ftp) return {code:'insecure'};
+        if (next.protocol==='sftp' && !next.known_hosts.trim()) return {code:'host_key'};
+        if (!effective('password') && !(next.protocol==='sftp' && effective('ssh_key'))) return {code:'credentials'};
+      }
+      // A settings change can trigger a real upload (including managed deletion).
+      // Require acknowledgment on the server as well as in the browser.
+      if (next.automatic && next.remote_enabled && body.confirmUpload!==true) return {code:'confirm_upload'};
+      saving=true;
+      try {
+        await api.cms.settings.replace(next);
+        const saved=api.cms.settings.getAll();
+        return {code:'saved',settings:Object.fromEntries(plainKeys.map(k=>[k,saved[k] ?? defaults[k]]))};
+      } catch {
+        return {code:'save_error'};
+      } finally { saving=false; }
+    });
     function expire() {
       if (job && Date.now() >= job.deadline) job=null;
     }

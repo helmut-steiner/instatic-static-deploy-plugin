@@ -1,20 +1,41 @@
 # Instatic Static Deploy Plugin
 
-## Local Docker integration · 0.4.0 (experimental)
+## Local Docker integration · 0.5.0 (experimental)
 
-Run **python plugin/build_local.py** in this repository. Upload **static-deploy-local.zip** from the repository's parent folder in Instatic → Plugins. Use the matching companion's local_preview.py service. The toolbar opens http://127.0.0.1:8787/ and requires unsandboxed editor code. Reload open editor tabs after updates. The styling relies on the Instatic 0.0.22 toolbar markup, with a text fallback.
+Configure static exports and hosting in Instatic 1.0.0 or later. The private [Docker companion](https://github.com/helmut-steiner/instatic-static-deploy-companion) reads published files, serves the preview and handles FTP, explicit FTPS or SFTP. Companion 0.4.0 remains compatible. The local setup needs no public webhook.
 
-Open **Plugins → Static Deploy Companion → Settings**. Set the public site origin to your production origin before deploying. Each enabled root file prefers a valid CMS response on every export. When unavailable, the companion writes robots.txt from your public rules, generates sitemap.xml from published routes excluding noindex, and attempts to convert a linked local favicon. A missing icon is a warning. A disabled switch skips the additional root file, while assets linked by HTML are still exported.
+### Install or update
 
-Use only on a trusted isolated Docker network with loopback-only host ports. The public GET route exposes non-sensitive settings including robots rules. A paired companion can also retrieve transfer secrets when both automatic export and upload are enabled, or for a one-time connection check explicitly requested in Settings. These travel over the internal HTTP connection. Protect the pairing key and never publish the output parent directory. Configure one target in the settings dialog and enable uploads last. Saving changes can trigger an immediate deployment after settling. Test with staging first.
+1. From this repository, run `python plugin/build_local.py` with Python 3. This writes `static-deploy-local.zip` in the parent directory.
+2. In **Plugins → Upload Plugin**, select the ZIP and review the permissions. For an existing installation, see the [1.0 migration guide](MIGRATION-1.0.md). The editor and admin page run trusted JavaScript in the browser.
+3. Reload the admin and open **Static Deploy** in the top navigation. Set the public site origin and export options. Keep remote uploads off during setup.
+4. Start the companion using its local Compose example. It polls the plugin over a private Docker network and reads the published volume through a read-only mount.
 
-### Test a connection without deploying
+### Open the static preview
 
-Open **Plugins > Static Deploy Companion > Settings** and fill in the transfer fields and companion pairing key. Leave uploads off during setup. Press **Test connection** before saving. This checks the current dialog values, even if automatic export and upload are both off. It does not save edits, queue an export, or check write permissions. A separate scheduled deployment already enabled in the saved settings is unaffected.
+On the computer running Docker, visit [http://127.0.0.1:8787/](http://127.0.0.1:8787/) or choose **Open local static preview** from the editable Site dock or Spotlight (**Ctrl+K** or **Cmd+K**). The preview serves the latest successful export of published content. The top navigation link opens settings.
 
-The test logs in and checks access to the existing destination directory. FTP/explicit FTPS uses CWD. SFTP verifies the host key, checks each directory component, then changes directory. SFTP requires the Paramiko image and a verified known_hosts entry. No remote file or directory is created, modified, or deleted. Plain FTP requires explicit opt-in and sends credentials in clear text.
+The companion prefers valid CMS versions of robots.txt, sitemap.xml and favicon.ico. When an enabled file is missing it uses the public rules, published routes or linked favicon to generate a fallback where possible. Linked assets are still collected even when you disable an optional root file.
 
-Only CMS users with plugins.configure can start a check and read its result. The request remains in plugin memory for up to 25 seconds while awaiting pickup. Only a companion presenting the matching key can claim it. After pickup, the plugin discards the draft credentials and waits up to 60 seconds for an authenticated result code. The settings poll normally takes up to 10 seconds. Keep the dialog open to see the result. Enter fresh credentials when changing servers, protocol, username, port, SSH host verification or pairing key. No saved password or private key is returned to the browser.
+### Configure hosting
+
+The **Static Deploy** page combines the 21 settings with a connection check and save action. The companion keeps its pairing key in `static-output/pairing-key.txt`. Protect that directory and publish only its `site` subdirectory. Keep host ports bound to loopback. The pairing key and transfer credentials travel over private HTTP inside the Docker network.
+
+- **Test connection** uses the current draft. It checks login and access to an existing directory without saving, uploading or deleting files. An existing automatic deployment continues independently.
+- **Save settings** persists the draft. A masked secret (`***`) keeps its current value. Enter a replacement or explicitly clear it when switching destinations. Avoid editing in multiple tabs.
+- **Upload after automatic export** can immediately overwrite files when automatic export is on. The dedicated page asks for confirmation. The generic Settings dialog bypasses that extra check. Managed deletion is separately opt-in.
+
+Only users with `plugins.configure` can test, read the test status or save the settings. Keep the page open during the check. The companion normally polls every ten seconds. SFTP requires Paramiko and a verified host key. Plain FTP requires explicit opt-in and sends credentials in clear text.
+
+### Local tests
+
+Use Node.js 22 or later and Python 3. The tests use simulated host APIs and verify the ZIP payload and manifest.
+
+```sh
+node tests/local.cjs
+node --experimental-vm-modules --test tests/instatic-1.0.test.cjs tests/settings-save.cjs
+python tests/instatic_1_0_package.py
+```
 
 ## Legacy webhook build · 0.1.0
 

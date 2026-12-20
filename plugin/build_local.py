@@ -1,10 +1,12 @@
 from pathlib import Path
 import json,zipfile
 base=Path(__file__).parent
-manifest=dict(id='staticdeploy.companion',name='Static Deploy Companion',version='0.4.0',apiVersion=1,
- description='Configure automatic local exports and open the static preview from the toolbar.',
- permissions=['editor.code','editor.commands','editor.toolbar','cms.routes','cms.routes.public'],
+manifest=dict(id='staticdeploy.companion',name='Static Deploy Companion',version='0.5.0',apiVersion=1,minHostVersion='1.0.0',
+ description='Configure local exports and hosting in one page, test connections and open the static preview from the Site dock.',
+ permissions=['editor.code','editor.commands','admin.navigation','cms.routes','cms.routes.public'],
  entrypoints={'editor':'editor/index.js','server':'server/index.js'},
+ adminPages=[dict(id='configuration',title='Static Deploy',navLabel='Static Deploy',
+                  content=dict(kind='app',heading='Static Deploy',entry='admin/configuration-runtime.js'))],
  settings=[
   dict(id='automatic',type='toggle',label='Automatic export',default=True,description='Export the published site when it changes. Turn off to keep the current preview frozen.'),
   dict(id='poll_seconds',type='number',label='Check for published changes (seconds)',min=2,max=86400,step=1,default=3,description='Minimum 2 seconds. Saved settings are checked separately every 10 seconds.'),
@@ -32,5 +34,5 @@ manifest['settings'] += [
 header='/*\n'+(base.parent/'LICENSE').read_text(encoding='utf8')+'*/\n'
 with zipfile.ZipFile(base.parents[1]/'static-deploy-local.zip','w',zipfile.ZIP_DEFLATED) as z:
  z.writestr('plugin.json',json.dumps(manifest,indent=2))
- for target,source in [('editor/index.js','local.mjs'),('server/index.js','local-server.js')]:
+ for target,source in [('editor/index.js','local.mjs'),('server/index.js','local-server.js'),('admin/configuration-runtime.js','configuration.mjs')]:
   z.writestr(target,header+(base/source).read_text(encoding='utf8'))
